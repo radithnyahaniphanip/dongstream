@@ -27,7 +27,7 @@ class LibraryView extends StatefulWidget {
 class _LibraryViewState extends State<LibraryView> {
   List<SeriesSummary> _bookmarks = const [];
   List<WatchHistoryItem> _history = const [];
-  bool _loading = false;
+  bool _loading = true;
   String? _error;
 
   @override
@@ -37,69 +37,65 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   Future<void> _load() async {
-    if (widget.authRepository.currentUser == null) return;
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
     });
+    final isLoggedIn = widget.authRepository.currentUser != null;
     try {
       final results = await Future.wait([
-        widget.libraryRepository.fetchBookmarks(),
-        widget.libraryRepository.fetchHistory(),
+        widget.libraryRepository.getBookmarks(isLoggedIn),
+        widget.libraryRepository.getHistory(isLoggedIn),
       ]);
-      setState(() {
-        _bookmarks = results[0] as List<SeriesSummary>;
-        _history = results[1] as List<WatchHistoryItem>;
-      });
+      if (mounted) {
+        setState(() {
+          _bookmarks = results[0] as List<SeriesSummary>;
+          _history = results[1] as List<WatchHistoryItem>;
+        });
+      }
     } catch (e) {
-      setState(() => _error = 'Gagal memuat koleksi: $e');
+      if (mounted) setState(() => _error = 'Gagal memuat koleksi: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  Future<void> _confirmClearHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.bgSurface,
+        title: const Text('Hapus Semua Riwayat?'),
+        content: const Text(
+          'Seluruh catatan terakhir tonton akan dihapus permanen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final isLoggedIn = widget.authRepository.currentUser != null;
+    await widget.libraryRepository.clearHistoryUnified(isLoggedIn);
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.authRepository.currentUser;
-    if (user == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Koleksi Saya')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.bookmarks_outlined,
-                  size: 48,
-                  color: AppTheme.gold,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Masuk untuk sinkronisasi Bookmark & Riwayat Nonton antara Android dan Web.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppTheme.textSecondary),
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.accent,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () async {
-                    await context.push('/auth');
-                    _load();
-                    setState(() {});
-                  },
-                  child: const Text('Masuk / Daftar'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    final isLoggedIn = user != null;
 
     return DefaultTabController(
       length: 2,
@@ -107,14 +103,30 @@ class _LibraryViewState extends State<LibraryView> {
         appBar: AppBar(
           title: const Text('Koleksi Saya'),
           actions: [
-            IconButton(
-              tooltip: 'Keluar',
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await widget.authRepository.logout();
-                setState(() {});
-              },
-            ),
+            if (_history.isNotEmpty)
+              IconButton(
+                tooltip: 'Hapus semua riwayat',
+                icon: const Icon(Icons.delete_sweep_outlined),
+                onPressed: _confirmClearHistory,
+              ),
+            if (isLoggedIn)
+              IconButton(
+                tooltip: 'Keluar',
+                icon: const Icon(Icons.logout),
+                onPressed: () async {
+                  await widget.authRepository.logout();
+                  await _load();
+                },
+              )
+            else
+              TextButton.icon(
+                onPressed: () async {
+                  await context.push('/auth');
+                  await _load();
+                },
+                icon: const Icon(Icons.login, size: 18),
+                label: const Text('Masuk'),
+              ),
           ],
           bottom: const TabBar(
             indicatorColor: AppTheme.accent,
@@ -124,100 +136,178 @@ class _LibraryViewState extends State<LibraryView> {
             ],
           ),
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? AsyncErrorView(message: _error!, onRetry: _load)
-            : TabBarView(
-                children: [
-                  _bookmarks.isEmpty
-                      ? const Center(child: Text('Belum ada bookmark.'))
-                      : GridView.builder(
-                          padding: const EdgeInsets.all(16),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 14,
-                                mainAxisSpacing: 18,
-                                childAspectRatio: 0.57,
-                              ),
-                          itemCount: _bookmarks.length,
-                          itemBuilder: (context, idx) {
-                            final s = _bookmarks[idx];
-                            return SeriesCard(
-                              series: s,
-                              onTap: () => context.push('/series/${s.slug}'),
-                            );
-                          },
+        body: Column(
+          children: [
+            if (!isLoggedIn)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                color: AppTheme.bgSurface2,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 18,
+                      color: AppTheme.gold,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Mode Lokal • Masuk untuk sinkronisasi Web & Android',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary,
                         ),
-                  _history.isEmpty
-                      ? const Center(child: Text('Riwayat masih kosong.'))
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _history.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, idx) {
-                            final h = _history[idx];
-                            final pos = VttParser.formatDuration(
-                              Duration(seconds: h.positionSeconds.toInt()),
-                            );
-                            return Card(
-                              child: ListTile(
-                                leading: ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    AppConfig.resolveUrl(h.posterUrl),
-                                    width: 48,
-                                    height: 72,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        Container(color: AppTheme.bgSurface2),
-                                  ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await context.push('/auth');
+                        await _load();
+                      },
+                      child: const Text(
+                        'Masuk',
+                        style: TextStyle(color: AppTheme.gold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? AsyncErrorView(message: _error!, onRetry: _load)
+                  : TabBarView(
+                      children: [
+                        _bookmarks.isEmpty
+                            ? const Center(
+                                child: Text(
+                                  'Belum ada bookmark tersimpan.',
+                                  style: TextStyle(color: AppTheme.textMuted),
                                 ),
-                                title: Text(
-                                  h.seriesTitle,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Ep ${h.episodeNumber.toInt()} • $pos (${h.progressPercent}%)',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppTheme.textMuted,
+                              )
+                            : RefreshIndicator(
+                                onRefresh: _load,
+                                child: GridView.builder(
+                                  padding: const EdgeInsets.all(16),
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        crossAxisSpacing: 14,
+                                        mainAxisSpacing: 18,
+                                        childAspectRatio: 0.57,
                                       ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    LinearProgressIndicator(
-                                      value: (h.progressPercent / 100).clamp(
-                                        0.0,
-                                        1.0,
-                                      ),
-                                      color: AppTheme.accent,
-                                      backgroundColor: AppTheme.bgSurface3,
-                                    ),
-                                  ],
-                                ),
-                                trailing: IconButton(
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () async {
-                                    await widget.libraryRepository
-                                        .deleteHistoryItem(h.episodeId);
-                                    _load();
+                                  itemCount: _bookmarks.length,
+                                  itemBuilder: (context, idx) {
+                                    final s = _bookmarks[idx];
+                                    return SeriesCard(
+                                      series: s,
+                                      onTap: () async {
+                                        await context.push('/series/${s.slug}');
+                                        await _load();
+                                      },
+                                    );
                                   },
                                 ),
-                                onTap: () =>
-                                    context.push('/watch/${h.episodeId}'),
                               ),
-                            );
-                          },
-                        ),
-                ],
-              ),
+                        _history.isEmpty
+                            ? const Center(
+                                child: Text(
+                                  'Riwayat tontonan masih kosong.',
+                                  style: TextStyle(color: AppTheme.textMuted),
+                                ),
+                              )
+                            : RefreshIndicator(
+                                onRefresh: _load,
+                                child: ListView.separated(
+                                  padding: const EdgeInsets.all(16),
+                                  itemCount: _history.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 10),
+                                  itemBuilder: (context, idx) {
+                                    final h = _history[idx];
+                                    final pos = VttParser.formatDuration(
+                                      Duration(
+                                        seconds: h.positionSeconds.toInt(),
+                                      ),
+                                    );
+                                    return Card(
+                                      child: ListTile(
+                                        leading: ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          child: Image.network(
+                                            AppConfig.resolveUrl(h.posterUrl),
+                                            width: 48,
+                                            height: 72,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                Container(
+                                                  color: AppTheme.bgSurface2,
+                                                ),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          h.seriesTitle,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        subtitle: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Ep ${h.episodeNumber.toInt()} • $pos (${h.progressPercent}%)',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppTheme.textMuted,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            LinearProgressIndicator(
+                                              value: (h.progressPercent / 100)
+                                                  .clamp(0.0, 1.0),
+                                              color: AppTheme.accent,
+                                              backgroundColor:
+                                                  AppTheme.bgSurface3,
+                                            ),
+                                          ],
+                                        ),
+                                        trailing: IconButton(
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                          ),
+                                          onPressed: () async {
+                                            await widget.libraryRepository
+                                                .deleteHistoryUnified(
+                                                  isLoggedIn: isLoggedIn,
+                                                  episodeId: h.episodeId,
+                                                );
+                                            await _load();
+                                          },
+                                        ),
+                                        onTap: () async {
+                                          await context.push(
+                                            '/watch/${h.episodeId}',
+                                          );
+                                          await _load();
+                                        },
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

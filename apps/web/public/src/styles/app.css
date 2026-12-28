@@ -1442,6 +1442,49 @@
   color: var(--gold);
 }
 
+.ctrl-btn-text {
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
+  padding: 0 9px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+
+.ctrl-btn-text:hover {
+  background: rgba(229, 57, 53, 0.85);
+  border-color: rgba(229, 57, 53, 0.9);
+}
+
+.player-autonext-overlay {
+  position: absolute;
+  right: 16px;
+  bottom: 72px;
+  z-index: 9;
+  min-width: 240px;
+  max-width: min(320px, calc(100% - 32px));
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(11, 13, 18, 0.92);
+  border: 1px solid rgba(229, 57, 53, 0.48);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(10px);
+}
+
+.player-autonext-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+}
+
+.player-autonext-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .ctrl-time {
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;

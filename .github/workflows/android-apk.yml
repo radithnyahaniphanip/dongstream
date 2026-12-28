@@ -35,6 +35,18 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Ensure Android Gradle Wrapper
+        run: |
+          if [ ! -f android/gradlew ] || [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            flutter create --platforms=android /tmp/flutter_gradle_seed
+            mkdir -p android/gradle/wrapper
+            cp -n /tmp/flutter_gradle_seed/android/gradlew android/gradlew
+            cp -n /tmp/flutter_gradle_seed/android/gradlew.bat android/gradlew.bat
+            cp -n /tmp/flutter_gradle_seed/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+            cp -n /tmp/flutter_gradle_seed/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
+            chmod +x android/gradlew
+          fi
+
       - name: Install Dependencies
         run: flutter pub get
 

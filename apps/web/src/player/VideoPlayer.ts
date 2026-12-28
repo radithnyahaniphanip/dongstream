@@ -78,6 +78,7 @@ export class DongStreamPlayer {
   subBtn!: HTMLButtonElement;
   noticeEl!: HTMLElement;
   resumePill!: HTMLElement;
+  autoNextOverlay!: HTMLElement;
 
   sources: VideoSource[];
   subtitles: SubtitleTrack[];
@@ -90,6 +91,10 @@ export class DongStreamPlayer {
   initialResumeSeconds = 0;
   lastProgressSyncAt = 0;
   hideControlsTimer: number | null = null;
+  autoNextEnabled = true;
+  autoNextTimer: number | null = null;
+  autoNextCountdown = 0;
+  failedSourceIds = new Set<number>();
   keyHandler: (e: KeyboardEvent) => void;
   destroyed = false;
 
@@ -145,6 +150,7 @@ export class DongStreamPlayer {
 
         <div class="player-resume-pill" id="ds-resume-pill" hidden></div>
         <div class="player-notice" id="ds-player-notice" hidden></div>
+        <div class="player-autonext-overlay" id="ds-autonext-overlay" hidden></div>
 
         <button class="player-center-btn" id="ds-center-play" aria-label="Putar video">
           ${ICONS.play}
@@ -193,6 +199,7 @@ export class DongStreamPlayer {
               <span class="ctrl-time" id="ds-time">00:00 / 00:00</span>
             </div>
             <div class="controls-right">
+              <button class="ctrl-btn ctrl-btn-text" id="ds-skip-btn" title="Lewati intro">Skip Intro</button>
               ${
                 this.subtitles.length > 0
                   ? `<button class="ctrl-btn ${this.activeSubtitleId ? 'active' : ''}" id="ds-sub-btn" title="Subtitle (C)">CC</button>`
@@ -227,6 +234,7 @@ export class DongStreamPlayer {
     this.subBtn = this.container.querySelector('#ds-sub-btn') as HTMLButtonElement;
     this.noticeEl = this.container.querySelector('#ds-player-notice')!;
     this.resumePill = this.container.querySelector('#ds-resume-pill')!;
+    this.autoNextOverlay = this.container.querySelector('#ds-autonext-overlay')!;
 
     this.bindEvents();
     window.addEventListener('keydown', this.keyHandler);
@@ -264,6 +272,15 @@ export class DongStreamPlayer {
     });
     this.container.querySelector('#ds-fw-btn')?.addEventListener('click', () => {
       this.seekRelative(10);
+    });
+    this.container.querySelector('#ds-skip-btn')?.addEventListener('click', () => {
+      const dur =
+        Number.isFinite(this.video.duration) && this.video.duration > 0
+          ? this.video.duration
+          : this.episode.durationSeconds;
+      const skipSec = Math.min(85, Math.max(5, Math.floor(dur * 0.25)));
+      this.seekRelative(skipSec);
+      this.showNotice(`Lewati intro +${skipSec} detik`);
     });
 
     this.muteBtn.addEventListener('click', () => {
@@ -314,6 +331,7 @@ export class DongStreamPlayer {
     });
 
     this.video.addEventListener('play', () => {
+      this.cancelAutoNext();
       this.shell.classList.add('playing');
       this.playBtn.innerHTML = ICONS.pause;
       this.scheduleHideControls();
@@ -331,6 +349,9 @@ export class DongStreamPlayer {
       this.shell.classList.remove('controls-hidden');
       this.playBtn.innerHTML = ICONS.play;
       this.emitProgress(true, true);
+      if (this.autoNextEnabled && this.callbacks.onNextEpisode) {
+        this.startAutoNextCountdown();
+      }
     });
 
     this.video.addEventListener('timeupdate', () => {
@@ -349,6 +370,21 @@ export class DongStreamPlayer {
     });
 
     this.video.addEventListener('error', () => {
+      if (this.destroyed) return;
+      if (this.currentSource) {
+        this.failedSourceIds.add(this.currentSource.id);
+      }
+      const fallback =
+        this.sources.find((s) => s.format === 'mp4' && !this.failedSourceIds.has(s.id)) ??
+        this.sources.find((s) => !this.failedSourceIds.has(s.id));
+      if (fallback) {
+        const resumeAt = this.video.currentTime || 0;
+        this.showNotice(
+          `Server bermasalah, beralih otomatis ke ${fallback.serverName} (${fallback.quality.toUpperCase()})...`
+        );
+        this.loadSource(fallback, resumeAt, true);
+        return;
+      }
       this.showNotice(
         'Format atau server ini gagal diputar di browser Anda. Silakan pilih Server ID-1 (MP4 HD).'
       );
@@ -523,9 +559,71 @@ export class DongStreamPlayer {
   }
 
   switchSource(source: VideoSource): void {
+    this.cancelAutoNext();
+    this.failedSourceIds.delete(source.id);
     const resumeTime = this.video.currentTime || 0;
     const shouldResumePlay = !this.video.paused;
     this.loadSource(source, resumeTime, shouldResumePlay);
+  }
+
+  setAutoNext(enabled: boolean): void {
+    this.autoNextEnabled = enabled;
+    if (!enabled) {
+      this.cancelAutoNext();
+    }
+  }
+
+  startAutoNextCountdown(): void {
+    if (!this.callbacks.onNextEpisode || this.destroyed) return;
+    this.cancelAutoNext();
+    this.autoNextCountdown = 5;
+
+    const render = () => {
+      this.autoNextOverlay.hidden = false;
+      this.autoNextOverlay.innerHTML = `
+        <div class="player-autonext-title">Episode berikutnya dalam ${this.autoNextCountdown} detik</div>
+        <div class="player-autonext-actions">
+          <button class="btn btn-ghost btn-sm" id="ds-autonext-cancel">Batal</button>
+          <button class="btn btn-primary btn-sm" id="ds-autonext-now">Putar Sekarang</button>
+        </div>
+      `;
+      this.autoNextOverlay.querySelector('#ds-autonext-cancel')?.addEventListener('click', () => {
+        this.cancelAutoNext();
+      });
+      this.autoNextOverlay.querySelector('#ds-autonext-now')?.addEventListener('click', () => {
+        const goNext = this.callbacks.onNextEpisode;
+        this.cancelAutoNext();
+        goNext?.();
+      });
+    };
+
+    render();
+    this.autoNextTimer = window.setInterval(() => {
+      if (this.destroyed) {
+        this.cancelAutoNext();
+        return;
+      }
+      this.autoNextCountdown -= 1;
+      if (this.autoNextCountdown <= 0) {
+        const goNext = this.callbacks.onNextEpisode;
+        this.cancelAutoNext();
+        goNext?.();
+      } else {
+        render();
+      }
+    }, 1000);
+  }
+
+  cancelAutoNext(): void {
+    if (this.autoNextTimer != null) {
+      window.clearInterval(this.autoNextTimer);
+      this.autoNextTimer = null;
+    }
+    this.autoNextCountdown = 0;
+    if (this.autoNextOverlay) {
+      this.autoNextOverlay.hidden = true;
+      this.autoNextOverlay.innerHTML = '';
+    }
   }
 
   setPlaybackRate(rate: number): void {
@@ -606,6 +704,7 @@ export class DongStreamPlayer {
 
   destroy(): void {
     this.destroyed = true;
+    this.cancelAutoNext();
     this.emitProgress(false, true);
     if (this.hideControlsTimer) window.clearTimeout(this.hideControlsTimer);
     window.removeEventListener('keydown', this.keyHandler);

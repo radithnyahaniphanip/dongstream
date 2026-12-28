@@ -216,5 +216,70 @@ Pertarungan dimulai.
     );
   });
 
+  check('EpisodeDetail.allEpisodes and WatchHistoryItem.toJson roundtrip', () {
+    final epDetail = EpisodeDetail.fromJson({
+      'id': 10,
+      'episodeNumber': 1,
+      'title': 'Awal Perjalanan',
+      'durationSeconds': 12,
+      'series': {
+        'id': 2,
+        'slug': 'kaisar-api-abadi',
+        'title': 'Kaisar Api Abadi',
+        'type': 'donghua',
+        'posterUrl': '/assets/posters/poster_flame_emperor.jpg',
+        'isBookmarked': true,
+      },
+      'sources': [],
+      'subtitles': [],
+      'allEpisodes': [
+        {
+          'id': 10,
+          'episodeNumber': 1,
+          'title': 'Awal Perjalanan',
+          'durationSeconds': 12,
+          'watched': true,
+          'completed': false,
+          'progressPercent': 40,
+        },
+        {
+          'id': 11,
+          'episodeNumber': 2,
+          'title': 'Api Kedua',
+          'durationSeconds': 12,
+          'watched': false,
+          'completed': false,
+          'progressPercent': 0,
+        },
+      ],
+    });
+    _expect(epDetail.allEpisodes.length == 2, 'Expected 2 compact episodes');
+    _expect(
+      epDetail.allEpisodes.first.progressPercent == 40,
+      'Compact episode progress mismatch',
+    );
+
+    const hist = WatchHistoryItem(
+      episodeId: 10,
+      seriesId: 2,
+      seriesSlug: 'kaisar-api-abadi',
+      seriesTitle: 'Kaisar Api Abadi',
+      seriesType: 'donghua',
+      posterUrl: '/assets/posters/poster_flame_emperor.jpg',
+      episodeNumber: 1,
+      episodeTitle: 'Awal Perjalanan',
+      positionSeconds: 4.8,
+      durationSeconds: 12,
+      progressPercent: 40,
+      completed: false,
+      watchedAt: '2026-12-28T10:00:00Z',
+    );
+    final decoded = WatchHistoryItem.fromJson(hist.toJson());
+    _expect(
+      decoded.episodeId == 10 && decoded.progressPercent == 40,
+      'WatchHistoryItem roundtrip mismatch',
+    );
+  });
+
   print('All $passed pure-Dart verification checks passed!');
 }

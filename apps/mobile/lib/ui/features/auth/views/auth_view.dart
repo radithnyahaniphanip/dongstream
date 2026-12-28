@@ -52,7 +52,7 @@ class _AuthViewState extends State<AuthView> {
       }
       if (mounted) context.pop();
     } catch (e) {
-      setState(() => _error = '$e');
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

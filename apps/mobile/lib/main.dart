@@ -78,7 +78,11 @@ class _DongStreamAppState extends State<DongStreamApp> {
               routes: [
                 GoRoute(
                   path: '/home',
-                  builder: (_, __) => HomeView(viewModel: _homeViewModel),
+                  builder: (_, __) => HomeView(
+                    viewModel: _homeViewModel,
+                    authRepository: widget.authRepository,
+                    libraryRepository: widget.libraryRepository,
+                  ),
                 ),
               ],
             ),

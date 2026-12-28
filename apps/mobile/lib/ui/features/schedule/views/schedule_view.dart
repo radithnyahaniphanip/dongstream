@@ -36,12 +36,14 @@ class _ScheduleViewState extends State<ScheduleView> {
     try {
       final days = await widget.catalogRepository.fetchSchedule();
       final today = days.firstWhere((d) => d.isToday, orElse: () => days.first);
-      setState(() {
-        _days = days;
-        _selectedDay = today.dayNumber;
-      });
+      if (mounted) {
+        setState(() {
+          _days = days;
+          _selectedDay = today.dayNumber;
+        });
+      }
     } catch (e) {
-      setState(() => _error = 'Gagal memuat jadwal: $e');
+      if (mounted) setState(() => _error = 'Gagal memuat jadwal: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }

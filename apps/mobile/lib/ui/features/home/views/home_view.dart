@@ -4,13 +4,23 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/vtt_parser.dart';
+import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/library_repository.dart';
+import '../../../../domain/models/episode.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../view_models/home_view_model.dart';
 
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.viewModel});
+  const HomeView({
+    super.key,
+    required this.viewModel,
+    required this.authRepository,
+    required this.libraryRepository,
+  });
 
   final HomeViewModel viewModel;
+  final AuthRepository authRepository;
+  final LibraryRepository libraryRepository;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -19,11 +29,12 @@ class HomeView extends StatefulWidget {
 class _HomeViewState extends State<HomeView> {
   final PageController _bannerController = PageController();
   int _activeBanner = 0;
+  List<WatchHistoryItem> _guestHistory = const [];
 
   @override
   void initState() {
     super.initState();
-    widget.viewModel.load();
+    _refreshAll();
   }
 
   @override
@@ -32,8 +43,28 @@ class _HomeViewState extends State<HomeView> {
     super.dispose();
   }
 
+  Future<void> _refreshAll() async {
+    await widget.viewModel.load();
+    await _loadGuestHistory();
+  }
+
+  Future<void> _loadGuestHistory() async {
+    if (widget.authRepository.currentUser != null) {
+      if (mounted && _guestHistory.isNotEmpty) {
+        setState(() => _guestHistory = const []);
+      }
+      return;
+    }
+    final items = await widget.libraryRepository.localStorage.readHistory();
+    if (mounted) {
+      setState(() => _guestHistory = items);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = widget.authRepository.currentUser != null;
+
     return Scaffold(
       appBar: AppBar(
         title: const Row(
@@ -56,6 +87,21 @@ class _HomeViewState extends State<HomeView> {
             icon: const Icon(Icons.search),
             onPressed: () => context.go('/catalog'),
           ),
+          IconButton(
+            tooltip: isLoggedIn ? 'Koleksi & Akun' : 'Masuk Akun',
+            icon: Icon(
+              isLoggedIn ? Icons.account_circle : Icons.account_circle_outlined,
+              color: isLoggedIn ? AppTheme.gold : null,
+            ),
+            onPressed: () async {
+              if (isLoggedIn) {
+                context.go('/library');
+              } else {
+                await context.push('/auth');
+                await _refreshAll();
+              }
+            },
+          ),
         ],
       ),
       body: ListenableBuilder(
@@ -68,14 +114,18 @@ class _HomeViewState extends State<HomeView> {
           if (vm.errorMessage != null && vm.feed == null) {
             return AsyncErrorView(
               message: vm.errorMessage!,
-              onRetry: () => vm.load(),
+              onRetry: _refreshAll,
             );
           }
           final feed = vm.feed;
           if (feed == null) return const SizedBox.shrink();
 
+          final continueList = isLoggedIn
+              ? feed.continueWatching
+              : _guestHistory;
+
           return RefreshIndicator(
-            onRefresh: () => vm.load(),
+            onRefresh: _refreshAll,
             child: ListView(
               children: [
                 if (feed.banners.isNotEmpty) ...[
@@ -89,11 +139,13 @@ class _HomeViewState extends State<HomeView> {
                       itemBuilder: (context, idx) {
                         final b = feed.banners[idx];
                         return GestureDetector(
-                          onTap: () {
+                          onTap: () async {
                             if (b.latestEpisodeId != null) {
-                              context.push('/watch/${b.latestEpisodeId}');
+                              await context.push('/watch/${b.latestEpisodeId}');
+                              await _loadGuestHistory();
                             } else if (b.seriesSlug != null) {
-                              context.push('/series/${b.seriesSlug}');
+                              await context.push('/series/${b.seriesSlug}');
+                              await _loadGuestHistory();
                             }
                           },
                           child: Stack(
@@ -169,7 +221,7 @@ class _HomeViewState extends State<HomeView> {
                     }),
                   ),
                 ],
-                if (feed.continueWatching.isNotEmpty) ...[
+                if (continueList.isNotEmpty) ...[
                   SectionHeader(
                     title: 'Lanjutkan Menonton',
                     actionLabel: 'Semua',
@@ -180,15 +232,18 @@ class _HomeViewState extends State<HomeView> {
                     child: ListView.separated(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       scrollDirection: Axis.horizontal,
-                      itemCount: feed.continueWatching.length,
+                      itemCount: continueList.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 12),
                       itemBuilder: (context, idx) {
-                        final h = feed.continueWatching[idx];
+                        final h = continueList[idx];
                         final pos = VttParser.formatDuration(
                           Duration(seconds: h.positionSeconds.toInt()),
                         );
                         return InkWell(
-                          onTap: () => context.push('/watch/${h.episodeId}'),
+                          onTap: () async {
+                            await context.push('/watch/${h.episodeId}');
+                            await _refreshAll();
+                          },
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
                             width: 248,
@@ -256,6 +311,35 @@ class _HomeViewState extends State<HomeView> {
                     ),
                   ),
                 ],
+                if (feed.latestEpisodes.isNotEmpty) ...[
+                  SectionHeader(
+                    title: 'Update Episode Terbaru',
+                    actionLabel: 'Jadwal',
+                    onAction: () => context.go('/schedule'),
+                  ),
+                  SizedBox(
+                    height: 256,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: feed.latestEpisodes.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (context, idx) {
+                        final item = feed.latestEpisodes[idx];
+                        return SizedBox(
+                          width: 146,
+                          child: _LatestEpisodeCard(
+                            item: item,
+                            onTap: () async {
+                              await context.push('/watch/${item.episodeId}');
+                              await _loadGuestHistory();
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
                 SectionHeader(
                   title: 'Donghua Populer',
                   actionLabel: 'Lihat',
@@ -274,7 +358,10 @@ class _HomeViewState extends State<HomeView> {
                         width: 146,
                         child: SeriesCard(
                           series: s,
-                          onTap: () => context.push('/series/${s.slug}'),
+                          onTap: () async {
+                            await context.push('/series/${s.slug}');
+                            await _loadGuestHistory();
+                          },
                         ),
                       );
                     },
@@ -298,7 +385,10 @@ class _HomeViewState extends State<HomeView> {
                         width: 146,
                         child: SeriesCard(
                           series: s,
-                          onTap: () => context.push('/series/${s.slug}'),
+                          onTap: () async {
+                            await context.push('/series/${s.slug}');
+                            await _loadGuestHistory();
+                          },
                         ),
                       );
                     },
@@ -309,6 +399,139 @@ class _HomeViewState extends State<HomeView> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _LatestEpisodeCard extends StatelessWidget {
+  const _LatestEpisodeCard({required this.item, required this.onTap});
+
+  final LatestEpisodeItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final epNum = item.episodeNumber == item.episodeNumber.roundToDouble()
+        ? item.episodeNumber.toInt().toString()
+        : item.episodeNumber.toString();
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 2 / 3,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    AppConfig.resolveUrl(item.posterUrl),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: AppTheme.bgSurface2,
+                      child: const Icon(
+                        Icons.movie_outlined,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.bgRoot.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star,
+                            size: 11,
+                            color: AppTheme.gold,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            item.rating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.gold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(8, 22, 8, 8),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [
+                            AppTheme.bgRoot.withValues(alpha: 0.94),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.accent,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'EP $epNum',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.seriesTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            item.episodeTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+          ),
+        ],
       ),
     );
   }

@@ -13,6 +13,7 @@ import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/catalog_repository.dart';
 import '../../../../data/repositories/library_repository.dart';
 import '../../../../domain/models/episode.dart';
+import '../../../../domain/models/series.dart';
 import '../../../core/widgets/shared_widgets.dart';
 
 class PlayerView extends StatefulWidget {
@@ -40,12 +41,20 @@ class _PlayerViewState extends State<PlayerView> {
   SubtitleTrack? _activeSub;
   List<SubtitleCue> _cues = const [];
   String? _currentCueText;
+  double _subtitleFontSize = 13.5;
   double _speed = 1.0;
   bool _fullscreen = false;
+  bool _locked = false;
   bool _showControls = true;
+  bool _autoNext = true;
+  bool _bookmarked = false;
   bool _loading = true;
   String? _error;
+  final Set<int> _failedSourceIds = {};
   Timer? _syncTimer;
+  Timer? _autoNextTimer;
+  int _autoNextCountdown = 0;
+  bool _autoNextTriggeredForCurrent = false;
 
   @override
   void initState() {
@@ -57,6 +66,7 @@ class _PlayerViewState extends State<PlayerView> {
   @override
   void dispose() {
     _syncTimer?.cancel();
+    _autoNextTimer?.cancel();
     _syncProgress(force: true);
     _controller?.removeListener(_onVideoTick);
     _controller?.dispose();
@@ -66,6 +76,12 @@ class _PlayerViewState extends State<PlayerView> {
   }
 
   Future<void> _loadEpisode() async {
+    _autoNextTimer?.cancel();
+    _autoNextCountdown = 0;
+    _autoNextTriggeredForCurrent = false;
+    _failedSourceIds.clear();
+
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -75,9 +91,34 @@ class _PlayerViewState extends State<PlayerView> {
         widget.episodeId,
       );
       _episode = ep;
+      final isLoggedIn = widget.authRepository.currentUser != null;
+
+      bool bm = ep.isBookmarked;
+      double resumeSec = 0.0;
+      if (isLoggedIn) {
+        if (ep.watchProgress != null && !ep.watchProgress!.completed) {
+          resumeSec = ep.watchProgress!.positionSeconds;
+        }
+      } else {
+        bm = await widget.libraryRepository.isGuestBookmarked(ep.seriesId);
+        final guestProg = await widget.libraryRepository
+            .getGuestProgressForEpisode(ep.id);
+        if (guestProg != null && !guestProg.completed) {
+          resumeSec = guestProg.positionSeconds;
+        }
+      }
+      _bookmarked = bm;
+
+      if (ep.sources.isEmpty) {
+        throw StateError('Belum ada sumber video langsung untuk episode ini.');
+      }
+
       final defaultSrc = ep.sources.firstWhere(
         (s) => s.isDefault,
-        orElse: () => ep.sources.first,
+        orElse: () => ep.sources.firstWhere(
+          (s) => s.format == 'mp4',
+          orElse: () => ep.sources.first,
+        ),
       );
       final defaultSub = ep.subtitles.isEmpty
           ? null
@@ -89,20 +130,17 @@ class _PlayerViewState extends State<PlayerView> {
       if (defaultSub != null) {
         await _loadSubtitles(defaultSub);
       }
-      final resumeSec =
-          (ep.watchProgress != null && !ep.watchProgress!.completed)
-          ? ep.watchProgress!.positionSeconds
-          : 0.0;
-      await _initVideoSource(
+      await _initVideoSourceWithFallback(
         defaultSrc,
         seekTo: Duration(seconds: resumeSec.toInt()),
       );
+      _syncTimer?.cancel();
       _syncTimer = Timer.periodic(
         const Duration(seconds: 5),
         (_) => _syncProgress(),
       );
     } catch (e) {
-      setState(() => _error = 'Gagal memuat video: $e');
+      if (mounted) setState(() => _error = 'Gagal memuat video: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -111,10 +149,12 @@ class _PlayerViewState extends State<PlayerView> {
   Future<void> _loadSubtitles(SubtitleTrack? track) async {
     _activeSub = track;
     if (track == null) {
-      setState(() {
-        _cues = const [];
-        _currentCueText = null;
-      });
+      if (mounted) {
+        setState(() {
+          _cues = const [];
+          _currentCueText = null;
+        });
+      }
       return;
     }
     try {
@@ -129,6 +169,51 @@ class _PlayerViewState extends State<PlayerView> {
     }
   }
 
+  Future<void> _initVideoSourceWithFallback(
+    VideoSource initialSource, {
+    Duration seekTo = Duration.zero,
+  }) async {
+    final ep = _episode;
+    if (ep == null) return;
+
+    final candidates = <VideoSource>[initialSource];
+    for (final s in ep.sources) {
+      if (s.id != initialSource.id && !_failedSourceIds.contains(s.id)) {
+        candidates.add(s);
+      }
+    }
+    // Utamakan MP4 fallback langsung di dalam ExoPlayer
+    candidates.sort((a, b) {
+      if (a.id == initialSource.id) return -1;
+      if (b.id == initialSource.id) return 1;
+      if (a.format == 'mp4' && b.format != 'mp4') return -1;
+      if (a.format != 'mp4' && b.format == 'mp4') return 1;
+      return 0;
+    });
+
+    Object? lastError;
+    for (var i = 0; i < candidates.length; i++) {
+      final src = candidates[i];
+      try {
+        await _initVideoSource(src, seekTo: seekTo);
+        if (i > 0 && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Beralih otomatis ke ${src.serverName} (${src.quality.toUpperCase()}) di dalam player.',
+              ),
+            ),
+          );
+        }
+        return;
+      } catch (e) {
+        _failedSourceIds.add(src.id);
+        lastError = e;
+      }
+    }
+    throw lastError ?? StateError('Semua server video gagal dimuat.');
+  }
+
   Future<void> _initVideoSource(
     VideoSource source, {
     Duration seekTo = Duration.zero,
@@ -139,21 +224,30 @@ class _PlayerViewState extends State<PlayerView> {
     final next = VideoPlayerController.networkUrl(
       Uri.parse(AppConfig.resolveUrl(source.url)),
     );
-    await next.initialize();
-    await next.setPlaybackSpeed(_speed);
-    if (seekTo > Duration.zero && seekTo < next.value.duration) {
-      await next.seekTo(seekTo);
-    }
-    next.addListener(_onVideoTick);
-    if (wasPlaying) {
-      await next.play();
+    try {
+      await next.initialize();
+      await next.setPlaybackSpeed(_speed);
+      if (seekTo > Duration.zero && seekTo < next.value.duration) {
+        await next.seekTo(seekTo);
+      }
+      next.addListener(_onVideoTick);
+      if (wasPlaying) {
+        await next.play();
+      }
+    } catch (e) {
+      await next.dispose();
+      rethrow;
     }
 
     if (mounted) {
       setState(() {
         _activeSource = source;
         _controller = next;
+        _autoNextTriggeredForCurrent = false;
       });
+    } else {
+      await next.dispose();
+      return;
     }
     oldController?.removeListener(_onVideoTick);
     await oldController?.dispose();
@@ -161,8 +255,22 @@ class _PlayerViewState extends State<PlayerView> {
 
   void _onVideoTick() {
     final c = _controller;
+    final ep = _episode;
     if (c == null || !mounted) return;
-    final text = VttParser.activeTextAt(_cues, c.value.position);
+
+    final val = c.value;
+    if (_autoNext &&
+        !_autoNextTriggeredForCurrent &&
+        ep?.nextEpisode != null &&
+        val.isInitialized &&
+        val.duration > Duration.zero &&
+        val.position >= val.duration - const Duration(milliseconds: 250) &&
+        !val.isPlaying) {
+      _autoNextTriggeredForCurrent = true;
+      _startAutoNextCountdown();
+    }
+
+    final text = VttParser.activeTextAt(_cues, val.position);
     if (text != _currentCueText) {
       setState(() => _currentCueText = text);
     } else {
@@ -170,23 +278,106 @@ class _PlayerViewState extends State<PlayerView> {
     }
   }
 
+  void _startAutoNextCountdown() {
+    _autoNextTimer?.cancel();
+    if (!mounted) return;
+    setState(() => _autoNextCountdown = 3);
+    _autoNextTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_autoNextCountdown <= 1) {
+        timer.cancel();
+        final nextId = _episode?.nextEpisode?.id;
+        setState(() => _autoNextCountdown = 0);
+        if (nextId != null) {
+          context.pushReplacement('/watch/$nextId');
+        }
+      } else {
+        setState(() => _autoNextCountdown -= 1);
+      }
+    });
+  }
+
+  void _cancelAutoNextCountdown() {
+    _autoNextTimer?.cancel();
+    if (mounted) setState(() => _autoNextCountdown = 0);
+  }
+
+  void _seekRelative(int seconds) {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    final target = c.value.position + Duration(seconds: seconds);
+    final clamped = target < Duration.zero
+        ? Duration.zero
+        : (target > c.value.duration ? c.value.duration : target);
+    c.seekTo(clamped);
+  }
+
   void _syncProgress({bool force = false}) {
     final c = _controller;
     final ep = _episode;
-    if (c == null || ep == null || widget.authRepository.currentUser == null) {
+    if (c == null || ep == null || !c.value.isInitialized) {
       return;
     }
     final pos = c.value.position.inMilliseconds / 1000.0;
     final dur = c.value.duration.inMilliseconds / 1000.0;
     if (dur <= 0 || (!force && pos < 1)) return;
     widget.libraryRepository
-        .saveWatchProgress(
-          episodeId: ep.id,
+        .saveProgressUnified(
+          isLoggedIn: widget.authRepository.currentUser != null,
+          episode: ep,
           positionSeconds: pos,
           durationSeconds: dur,
           completed: pos / dur >= 0.9,
         )
         .catchError((_) {});
+  }
+
+  Future<void> _toggleBookmark() async {
+    final ep = _episode;
+    if (ep == null) return;
+    final isLoggedIn = widget.authRepository.currentUser != null;
+    final stub = SeriesSummary(
+      id: ep.seriesId,
+      title: ep.seriesTitle,
+      slug: ep.seriesSlug,
+      synopsis: ep.synopsis ?? '',
+      type: ep.seriesType,
+      status: 'ongoing',
+      releaseYear: 2026,
+      rating: 0.0,
+      studio: 'DongStream',
+      posterUrl: ep.posterUrl,
+      totalEpisodes: ep.allEpisodes.length,
+      viewsCount: 0,
+      genres: const [],
+      latestEpisodeId: ep.id,
+      latestEpisodeNumber: ep.episodeNumber,
+      latestEpisodeTitle: ep.title,
+    );
+    try {
+      final state = await widget.libraryRepository.toggleBookmarkUnified(
+        isLoggedIn: isLoggedIn,
+        series: stub,
+      );
+      if (mounted) {
+        setState(() => _bookmarked = state);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              state ? 'Disimpan ke Bookmark.' : 'Dihapus dari Bookmark.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal: $e')));
+      }
+    }
   }
 
   void _toggleFullscreen() {
@@ -218,7 +409,7 @@ class _PlayerViewState extends State<PlayerView> {
         children: [
           const ListTile(
             title: Text(
-              'Pilih Server & Resolusi',
+              'Pilih Server & Resolusi (Native Stream)',
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
@@ -239,7 +430,13 @@ class _PlayerViewState extends State<PlayerView> {
               onTap: () {
                 Navigator.pop(ctx);
                 final pos = _controller?.value.position ?? Duration.zero;
-                _initVideoSource(src, seekTo: pos);
+                _initVideoSourceWithFallback(src, seekTo: pos).catchError((e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Gagal pindah server: $e')),
+                    );
+                  }
+                });
               },
             ),
         ],
@@ -253,41 +450,77 @@ class _PlayerViewState extends State<PlayerView> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.bgSurface,
-      builder: (ctx) => ListView(
-        shrinkWrap: true,
-        children: [
-          const ListTile(
-            title: Text(
-              'Pilih Subtitle',
-              style: TextStyle(fontWeight: FontWeight.w800),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(
+              title: Text(
+                'Subtitle & Ukuran Teks',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
-          ),
-          ListTile(
-            leading: Icon(
-              _activeSub == null ? Icons.check_circle : Icons.subtitles_off,
-              color: _activeSub == null ? AppTheme.accent : AppTheme.textMuted,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  const Text(
+                    'Ukuran: ',
+                    style: TextStyle(color: AppTheme.textSecondary),
+                  ),
+                  const SizedBox(width: 8),
+                  for (final entry in const [
+                    ('Kecil', 11.5),
+                    ('Sedang', 13.5),
+                    ('Besar', 16.5),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(entry.$1),
+                        selected: _subtitleFontSize == entry.$2,
+                        selectedColor: AppTheme.accent,
+                        onSelected: (_) {
+                          setState(() => _subtitleFontSize = entry.$2);
+                          setSheetState(() {});
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
-            title: const Text('Matikan Subtitle'),
-            onTap: () {
-              Navigator.pop(ctx);
-              _loadSubtitles(null);
-            },
-          ),
-          for (final sub in ep.subtitles)
+            const Divider(),
             ListTile(
               leading: Icon(
-                _activeSub?.id == sub.id ? Icons.check_circle : Icons.subtitles,
-                color: _activeSub?.id == sub.id
+                _activeSub == null ? Icons.check_circle : Icons.subtitles_off,
+                color: _activeSub == null
                     ? AppTheme.accent
                     : AppTheme.textMuted,
               ),
-              title: Text(sub.label),
+              title: const Text('Matikan Subtitle'),
               onTap: () {
                 Navigator.pop(ctx);
-                _loadSubtitles(sub);
+                _loadSubtitles(null);
               },
             ),
-        ],
+            for (final sub in ep.subtitles)
+              ListTile(
+                leading: Icon(
+                  _activeSub?.id == sub.id
+                      ? Icons.check_circle
+                      : Icons.subtitles,
+                  color: _activeSub?.id == sub.id
+                      ? AppTheme.accent
+                      : AppTheme.textMuted,
+                ),
+                title: Text(sub.label),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _loadSubtitles(sub);
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -311,7 +544,10 @@ class _PlayerViewState extends State<PlayerView> {
     final c = _controller;
 
     final playerBox = GestureDetector(
-      onTap: () => setState(() => _showControls = !_showControls),
+      onTap: () {
+        if (_locked) return;
+        setState(() => _showControls = !_showControls);
+      },
       child: AspectRatio(
         aspectRatio: 16 / 9,
         child: Container(
@@ -324,7 +560,7 @@ class _PlayerViewState extends State<PlayerView> {
                 Positioned(
                   left: 16,
                   right: 16,
-                  bottom: _showControls ? 54 : 18,
+                  bottom: (_showControls && !_locked) ? 60 : 18,
                   child: Center(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -338,16 +574,86 @@ class _PlayerViewState extends State<PlayerView> {
                       child: Text(
                         _currentCueText!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 13.5,
+                          fontSize: _subtitleFontSize,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ),
                 ),
-              if (_showControls && c != null)
+              if (_locked)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                    ),
+                    tooltip: 'Buka kunci layar',
+                    icon: const Icon(Icons.lock, color: AppTheme.gold),
+                    onPressed: () => setState(() => _locked = false),
+                  ),
+                ),
+              if (!_locked && _autoNextCountdown > 0 && ep.nextEpisode != null)
+                Positioned(
+                  right: 12,
+                  bottom: 66,
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgRoot.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppTheme.accent.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Episode berikutnya dalam ${_autoNextCountdown}d',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: _cancelAutoNextCountdown,
+                              child: const Text('Batal'),
+                            ),
+                            const SizedBox(width: 6),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.accent,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                              ),
+                              onPressed: () {
+                                _cancelAutoNextCountdown();
+                                context.pushReplacement(
+                                  '/watch/${ep.nextEpisode!.id}',
+                                );
+                              },
+                              child: const Text('Putar Sekarang'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (!_locked && _showControls && c != null)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -376,6 +682,15 @@ class _PlayerViewState extends State<PlayerView> {
                         Row(
                           children: [
                             IconButton(
+                              tooltip: 'Mundur 10 detik',
+                              icon: const Icon(
+                                Icons.replay_10,
+                                color: Colors.white,
+                                size: 21,
+                              ),
+                              onPressed: () => _seekRelative(-10),
+                            ),
+                            IconButton(
                               icon: Icon(
                                 c.value.isPlaying
                                     ? Icons.pause
@@ -383,17 +698,38 @@ class _PlayerViewState extends State<PlayerView> {
                                 color: Colors.white,
                               ),
                               onPressed: () {
+                                _cancelAutoNextCountdown();
                                 c.value.isPlaying ? c.pause() : c.play();
                               },
                             ),
-                            Text(
-                              '${VttParser.formatDuration(c.value.position)} / ${VttParser.formatDuration(c.value.duration)}',
-                              style: const TextStyle(
+                            IconButton(
+                              tooltip: 'Maju 10 detik',
+                              icon: const Icon(
+                                Icons.forward_10,
                                 color: Colors.white,
-                                fontSize: 11.5,
+                                size: 21,
+                              ),
+                              onPressed: () => _seekRelative(10),
+                            ),
+                            Expanded(
+                              child: Text(
+                                '${VttParser.formatDuration(c.value.position)} / ${VttParser.formatDuration(c.value.duration)}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                ),
                               ),
                             ),
-                            const Spacer(),
+                            IconButton(
+                              tooltip: 'Kunci layar',
+                              icon: const Icon(
+                                Icons.lock_open,
+                                color: Colors.white,
+                                size: 19,
+                              ),
+                              onPressed: () => setState(() => _locked = true),
+                            ),
                             IconButton(
                               tooltip: 'Subtitle',
                               icon: Icon(
@@ -401,12 +737,17 @@ class _PlayerViewState extends State<PlayerView> {
                                 color: _activeSub != null
                                     ? AppTheme.gold
                                     : Colors.white,
+                                size: 20,
                               ),
                               onPressed: _showSubtitleSheet,
                             ),
                             IconButton(
                               tooltip: 'Kualitas & Server',
-                              icon: const Icon(Icons.tune, color: Colors.white),
+                              icon: const Icon(
+                                Icons.tune,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                               onPressed: _showQualitySheet,
                             ),
                             IconButton(
@@ -416,6 +757,7 @@ class _PlayerViewState extends State<PlayerView> {
                                     ? Icons.fullscreen_exit
                                     : Icons.fullscreen,
                                 color: Colors.white,
+                                size: 21,
                               ),
                               onPressed: _toggleFullscreen,
                             ),
@@ -450,6 +792,49 @@ class _PlayerViewState extends State<PlayerView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.success.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'Native Player • Bebas Embed',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.success,
+                        ),
+                      ),
+                    ),
+                    if (_activeSource != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.bgSurface2,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '${_activeSource!.serverName} • ${_activeSource!.quality.toUpperCase()}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 Text(
                   'Episode ${ep.episodeNumber.toInt()} — ${ep.title}',
                   style: const TextStyle(
@@ -485,6 +870,15 @@ class _PlayerViewState extends State<PlayerView> {
                         setState(() {});
                       },
                     ),
+                    FilterChip(
+                      label: Text('Auto-Next: ${_autoNext ? 'ON' : 'OFF'}'),
+                      selected: _autoNext,
+                      selectedColor: AppTheme.accent.withValues(alpha: 0.25),
+                      onSelected: (val) {
+                        setState(() => _autoNext = val);
+                        if (!val) _cancelAutoNextCountdown();
+                      },
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -501,7 +895,7 @@ class _PlayerViewState extends State<PlayerView> {
                               ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
@@ -517,16 +911,57 @@ class _PlayerViewState extends State<PlayerView> {
                               ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: 'Bookmark',
+                      icon: Icon(
+                        _bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                        color: _bookmarked ? AppTheme.gold : null,
+                      ),
+                      onPressed: _toggleBookmark,
+                    ),
                   ],
                 ),
                 if (ep.synopsis != null && ep.synopsis!.isNotEmpty) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Text(
                     ep.synopsis!,
                     style: const TextStyle(
                       color: AppTheme.textSecondary,
                       height: 1.5,
                     ),
+                  ),
+                ],
+                if (ep.allEpisodes.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Text(
+                    'Daftar Episode (${ep.allEpisodes.length})',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final item in ep.allEpisodes)
+                        ChoiceChip(
+                          label: Text(
+                            item.completed
+                                ? 'Ep ${item.episodeNumber.toInt()} ✓'
+                                : 'Ep ${item.episodeNumber.toInt()}',
+                          ),
+                          selected: item.id == ep.id,
+                          selectedColor: AppTheme.accent,
+                          onSelected: (_) {
+                            if (item.id != ep.id) {
+                              context.pushReplacement('/watch/${item.id}');
+                            }
+                          },
+                        ),
+                    ],
                   ),
                 ],
               ],

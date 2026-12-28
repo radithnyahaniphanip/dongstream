@@ -119,6 +119,13 @@ export async function renderWatchView(
                   <button class="pill-btn" data-subsize="lg">Besar</button>
                 </div>
               </div>
+
+              <div class="picker-group">
+                <span class="picker-label">Auto-Next</span>
+                <div class="pill-list" id="autonext-pills">
+                  <button class="pill-btn active" id="autonext-toggle" data-autonext="on">Aktif</button>
+                </div>
+              </div>
             </div>
             ${
               ep.synopsis
@@ -281,6 +288,17 @@ export async function renderWatchView(
       root.querySelectorAll('[data-subsize]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
     });
+  });
+
+  const autoNextBtn = root.querySelector('#autonext-toggle') as HTMLButtonElement | null;
+  let autoNextOn = true;
+  autoNextBtn?.addEventListener('click', () => {
+    autoNextOn = !autoNextOn;
+    player.setAutoNext(autoNextOn);
+    autoNextBtn.classList.toggle('active', autoNextOn);
+    autoNextBtn.textContent = autoNextOn ? 'Aktif' : 'Mati';
+    autoNextBtn.dataset.autonext = autoNextOn ? 'on' : 'off';
+    showToast(`Auto-Next ${autoNextOn ? 'diaktifkan' : 'dimatikan'}.`, 'info');
   });
 
   const bmBtn = root.querySelector('#watch-bm-btn') as HTMLButtonElement;

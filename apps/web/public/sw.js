@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dongstream-shell-v2';
+const CACHE_NAME = 'dongstream-shell-v3';
 const SHELL_ASSETS = ['/', '/manifest.json', '/assets/icon.svg', '/src/styles/tokens.css', '/src/styles/app.css'];
 
 self.addEventListener('install', (event) => {

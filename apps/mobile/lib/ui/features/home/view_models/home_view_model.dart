@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../data/repositories/catalog_repository.dart';
+import '../../../../data/repositories/catalog_repository.dart';
 
 class HomeViewModel extends ChangeNotifier {
   HomeViewModel({required CatalogRepository catalogRepository})

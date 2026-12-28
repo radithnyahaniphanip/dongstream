@@ -175,6 +175,38 @@ class EpisodeLinkRef {
   }
 }
 
+class EpisodeCompactItem {
+  const EpisodeCompactItem({
+    required this.id,
+    required this.episodeNumber,
+    required this.title,
+    required this.durationSeconds,
+    this.watched = false,
+    this.completed = false,
+    this.progressPercent = 0,
+  });
+
+  final int id;
+  final double episodeNumber;
+  final String title;
+  final int durationSeconds;
+  final bool watched;
+  final bool completed;
+  final int progressPercent;
+
+  factory EpisodeCompactItem.fromJson(Map<String, dynamic> json) {
+    return EpisodeCompactItem(
+      id: json['id'] as int,
+      episodeNumber: (json['episodeNumber'] as num).toDouble(),
+      title: json['title'] as String,
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 12,
+      watched: (json['watched'] as bool?) ?? false,
+      completed: (json['completed'] as bool?) ?? false,
+      progressPercent: (json['progressPercent'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class EpisodeDetail {
   const EpisodeDetail({
     required this.id,
@@ -192,6 +224,7 @@ class EpisodeDetail {
     this.synopsis,
     this.prevEpisode,
     this.nextEpisode,
+    this.allEpisodes = const [],
     this.watchProgress,
   });
 
@@ -210,12 +243,14 @@ class EpisodeDetail {
   final List<SubtitleTrack> subtitles;
   final EpisodeLinkRef? prevEpisode;
   final EpisodeLinkRef? nextEpisode;
+  final List<EpisodeCompactItem> allEpisodes;
   final WatchProgress? watchProgress;
 
   factory EpisodeDetail.fromJson(Map<String, dynamic> json) {
     final series = json['series'] as Map<String, dynamic>;
     final rawSources = (json['sources'] as List<dynamic>?) ?? const [];
     final rawSubs = (json['subtitles'] as List<dynamic>?) ?? const [];
+    final rawAllEps = (json['allEpisodes'] as List<dynamic>?) ?? const [];
     return EpisodeDetail(
       id: json['id'] as int,
       seriesId: series['id'] as int,
@@ -242,6 +277,10 @@ class EpisodeDetail {
       nextEpisode: json['nextEpisode'] is Map<String, dynamic>
           ? EpisodeLinkRef.fromJson(json['nextEpisode'] as Map<String, dynamic>)
           : null,
+      allEpisodes: rawAllEps
+          .cast<Map<String, dynamic>>()
+          .map<EpisodeCompactItem>(EpisodeCompactItem.fromJson)
+          .toList(),
       watchProgress: json['watchProgress'] is Map<String, dynamic>
           ? WatchProgress.fromJson(
               json['watchProgress'] as Map<String, dynamic>,
@@ -337,4 +376,20 @@ class WatchHistoryItem {
       watchedAt: (json['watchedAt'] as String?) ?? '',
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'episodeId': episodeId,
+    'seriesId': seriesId,
+    'seriesSlug': seriesSlug,
+    'seriesTitle': seriesTitle,
+    'seriesType': seriesType,
+    'posterUrl': posterUrl,
+    'episodeNumber': episodeNumber,
+    'episodeTitle': episodeTitle,
+    'positionSeconds': positionSeconds,
+    'durationSeconds': durationSeconds,
+    'progressPercent': progressPercent,
+    'completed': completed,
+    'watchedAt': watchedAt,
+  };
 }
