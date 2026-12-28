@@ -56,7 +56,6 @@ export async function renderWatchView(
                   <span class="badge badge-${ep.series.type}">${esc(typeLabel(ep.series.type))}</span>
                   <span class="badge badge-hd">EP ${formatEpNum(ep.episodeNumber)}</span>
                   <span class="badge badge-rating">${ICONS.star} ${ep.series.rating.toFixed(1)}</span>
-                  <span class="badge badge-ongoing">Native Player • Bebas Embed</span>
                 </div>
                 <h1 style="margin:0;font-size:clamp(1.25rem,2.4vw,1.65rem);font-weight:800;letter-spacing:-0.02em">
                   <a href="/series/${encodeURIComponent(ep.series.slug)}" data-link style="color:var(--text-primary)">
@@ -88,12 +87,7 @@ export async function renderWatchView(
 
             <div class="watch-server-bar">
               <div class="picker-group">
-                <span class="picker-label">Server Streaming</span>
-                <div class="pill-list" id="server-pills"></div>
-              </div>
-
-              <div class="picker-group">
-                <span class="picker-label">Resolusi Video</span>
+                <span class="picker-label">Kualitas</span>
                 <div class="pill-list" id="quality-pills"></div>
               </div>
 
@@ -205,20 +199,19 @@ export async function renderWatchView(
   onCleanup(() => player.destroy());
 
   const paintControls = () => {
-    const serverPills = root.querySelector('#server-pills')!;
-    serverPills.innerHTML = servers
-      .map(
-        (srv) =>
-          `<button class="pill-btn ${srv === activeServer ? 'active' : ''}" data-srv="${esc(srv)}">${esc(srv)}</button>`
-      )
-      .join('');
-
-    const qualityOptions = ep.sources.filter((s) => s.serverName === activeServer);
+    const qualityMap = new Map<string, (typeof ep.sources)[number]>();
+    for (const src of ep.sources) {
+      const key = src.quality.toLowerCase();
+      if (!qualityMap.has(key)) {
+        qualityMap.set(key, src);
+      }
+    }
+    const qualityOptions = Array.from(qualityMap.values());
     const qualityPills = root.querySelector('#quality-pills')!;
     qualityPills.innerHTML = qualityOptions
       .map(
         (src) =>
-          `<button class="pill-btn ${activeSource?.id === src.id ? 'active' : ''}" data-srcid="${src.id}">${esc(src.quality.toUpperCase())}${src.format === 'hls' ? ' HLS' : ''}</button>`
+          `<button class="pill-btn ${activeSource?.quality.toLowerCase() === src.quality.toLowerCase() ? 'active' : ''}" data-srcid="${src.id}">${esc(src.quality.toUpperCase())}</button>`
       )
       .join('');
 
@@ -230,23 +223,6 @@ export async function renderWatchView(
       ),
       `<button class="pill-btn ${activeSubId == null ? 'active' : ''}" data-subid="off">Matikan</button>`,
     ].join('');
-
-    serverPills.querySelectorAll<HTMLButtonElement>('[data-srv]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeServer = btn.dataset.srv ?? '';
-        const matching = ep.sources.filter((s) => s.serverName === activeServer);
-        const preferred =
-          matching.find((s) => s.quality === activeSource?.quality) ??
-          matching.find((s) => s.quality === '720p') ??
-          matching[0];
-        if (preferred) {
-          activeSource = preferred;
-          player.switchSource(preferred);
-          showToast(`Beralih ke ${activeServer} (${preferred.quality.toUpperCase()})`, 'info');
-        }
-        paintControls();
-      });
-    });
 
     qualityPills.querySelectorAll<HTMLButtonElement>('[data-srcid]').forEach((btn) => {
       btn.addEventListener('click', () => {

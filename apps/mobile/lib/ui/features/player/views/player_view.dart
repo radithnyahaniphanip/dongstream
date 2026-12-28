@@ -401,6 +401,14 @@ class _PlayerViewState extends State<PlayerView> {
   void _showQualitySheet() {
     final ep = _episode;
     if (ep == null) return;
+    final byQuality = <String, VideoSource>{};
+    for (final src in ep.sources) {
+      final key = src.quality.toLowerCase();
+      if (!byQuality.containsKey(key) || src.isDefault) {
+        byQuality[key] = src;
+      }
+    }
+    final uniqueSources = byQuality.values.toList();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.bgSurface,
@@ -409,31 +417,30 @@ class _PlayerViewState extends State<PlayerView> {
         children: [
           const ListTile(
             title: Text(
-              'Pilih Server & Resolusi (Native Stream)',
+              'Pilih Kualitas Video',
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
-          for (final src in ep.sources)
+          for (final src in uniqueSources)
             ListTile(
               leading: Icon(
-                _activeSource?.id == src.id
+                _activeSource?.quality.toLowerCase() ==
+                        src.quality.toLowerCase()
                     ? Icons.check_circle
                     : Icons.play_circle_outline,
-                color: _activeSource?.id == src.id
+                color: _activeSource?.quality.toLowerCase() ==
+                        src.quality.toLowerCase()
                     ? AppTheme.accent
                     : AppTheme.textMuted,
               ),
-              title: Text(
-                '${src.quality.toUpperCase()} (${src.format.toUpperCase()})',
-              ),
-              subtitle: Text(src.serverName),
+              title: Text(src.quality.toUpperCase()),
               onTap: () {
                 Navigator.pop(ctx);
                 final pos = _controller?.value.position ?? Duration.zero;
                 _initVideoSourceWithFallback(src, seekTo: pos).catchError((e) {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Gagal pindah server: $e')),
+                      const SnackBar(content: Text('Gagal mengubah kualitas.')),
                     );
                   }
                 });
@@ -791,49 +798,6 @@ class _PlayerViewState extends State<PlayerView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.success.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'Native Player • Bebas Embed',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.success,
-                        ),
-                      ),
-                    ),
-                    if (_activeSource != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.bgSurface2,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '${_activeSource!.serverName} • ${_activeSource!.quality.toUpperCase()}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
                 Text(
                   'Episode ${ep.episodeNumber.toInt()} — ${ep.title}',
                   style: const TextStyle(

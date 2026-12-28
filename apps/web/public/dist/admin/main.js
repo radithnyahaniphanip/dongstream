@@ -5,7 +5,7 @@ function L(){try{return localStorage.getItem("dongstream_token")}catch{return nu
     </div>
     <div class="modal-body">${l}</div>
     <div class="modal-footer">${t}</div>
-  `,s.querySelector("#modal-close-x")?.addEventListener("click",()=>s.close()),s.showModal()}async function T(e,l){let t=new FormData;return t.append("folder",l),t.append("file",e,e.name),(await u("/api/admin/upload",{method:"POST",body:t})).url}function N(){v.innerHTML=`
+  `,s.querySelector("#modal-close-x")?.addEventListener("click",()=>s.close()),s.showModal()}async function T(e,l){let t=new FormData;return t.append("folder",l),t.append("file",e,e.name),(await u("/api/admin/upload",{method:"POST",body:t})).url}function U(){v.innerHTML=`
     <div class="container" style="padding-top:64px">
       <div class="auth-wrap">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
@@ -64,7 +64,7 @@ function L(){try{return localStorage.getItem("dongstream_token")}catch{return nu
         <main class="admin-content" id="admin-view"></main>
       </div>
     </div>
-  `;let l=v.querySelector("#admin-sidebar"),t=v.querySelector("#admin-backdrop");v.querySelector("#admin-menu-btn")?.addEventListener("click",()=>{l.classList.toggle("open"),t.classList.toggle("open")}),t.addEventListener("click",()=>{l.classList.remove("open"),t.classList.remove("open")}),v.querySelectorAll("[data-sec]").forEach((a)=>{a.addEventListener("click",()=>{h=a.dataset.sec,l.classList.remove("open"),t.classList.remove("open"),$()})}),v.querySelector("#admin-logout-btn")?.addEventListener("click",()=>{w(null),E=null,N()});let o=v.querySelector("#admin-view");U(o)}async function U(e){e.innerHTML='<div class="spinner-center"><div class="spinner"></div></div>';try{if(h==="dashboard")await R(e);else if(h==="series")await A(e);else if(h==="episodes")await y(e);else if(h==="schedule")await j(e);else if(h==="genres")await H(e);else if(h==="banners")await B(e);else if(h==="users")await C(e)}catch(l){e.innerHTML=`<div class="empty-state"><h3>Gagal memuat data</h3><p>${n(l instanceof Error?l.message:"Error")}</p></div>`}}async function R(e){let l=await u("/api/admin/stats");e.innerHTML=`
+  `;let l=v.querySelector("#admin-sidebar"),t=v.querySelector("#admin-backdrop");v.querySelector("#admin-menu-btn")?.addEventListener("click",()=>{l.classList.toggle("open"),t.classList.toggle("open")}),t.addEventListener("click",()=>{l.classList.remove("open"),t.classList.remove("open")}),v.querySelectorAll("[data-sec]").forEach((a)=>{a.addEventListener("click",()=>{h=a.dataset.sec,l.classList.remove("open"),t.classList.remove("open"),$()})}),v.querySelector("#admin-logout-btn")?.addEventListener("click",()=>{w(null),E=null,U()});let o=v.querySelector("#admin-view");N(o)}async function N(e){e.innerHTML='<div class="spinner-center"><div class="spinner"></div></div>';try{if(h==="dashboard")await R(e);else if(h==="series")await A(e);else if(h==="episodes")await y(e);else if(h==="schedule")await j(e);else if(h==="genres")await H(e);else if(h==="banners")await B(e);else if(h==="users")await C(e)}catch(l){e.innerHTML=`<div class="empty-state"><h3>Gagal memuat data</h3><p>${n(l instanceof Error?l.message:"Error")}</p></div>`}}async function R(e){let l=await u("/api/admin/stats");e.innerHTML=`
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Total Serial</div><div class="kpi-value">${l.kpis.seriesCount}</div><div class="card-sub">${l.kpis.ongoingCount} ongoing</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Episode</div><div class="kpi-value">${l.kpis.episodeCount}</div><div class="card-sub">${l.kpis.subtitleCount} trek subtitle</div></div>
@@ -296,6 +296,8 @@ function L(){try{return localStorage.getItem("dongstream_token")}catch{return nu
               <option value="480p">480p</option>
               <option value="720p" selected>720p HD</option>
               <option value="1080p">1080p Full HD</option>
+              <option value="1440p">1440p 2K</option>
+              <option value="4k">4K UHD</option>
               <option value="auto">Auto (HLS)</option>
             </select>
           </div>
@@ -484,4 +486,4 @@ function L(){try{return localStorage.getItem("dongstream_token")}catch{return nu
         </table>
       </div>
     </div>
-  `,e.querySelectorAll("[data-role]").forEach((t)=>{t.addEventListener("click",async()=>{await u(`/api/admin/users/${t.dataset.role}`,{method:"PATCH",body:{role:t.dataset.next}}),c("Peran pengguna diperbarui.","success"),await C(e)})}),e.querySelectorAll("[data-act]").forEach((t)=>{t.addEventListener("click",async()=>{await u(`/api/admin/users/${t.dataset.act}`,{method:"PATCH",body:{isActive:t.dataset.next==="1"}}),c("Status pengguna diperbarui.","success"),await C(e)})})}async function D(){if(L())try{let e=await u("/api/auth/me");if(e.user.role==="admin"){E=e.user,$();return}}catch{w(null)}N()}D();
+  `,e.querySelectorAll("[data-role]").forEach((t)=>{t.addEventListener("click",async()=>{await u(`/api/admin/users/${t.dataset.role}`,{method:"PATCH",body:{role:t.dataset.next}}),c("Peran pengguna diperbarui.","success"),await C(e)})}),e.querySelectorAll("[data-act]").forEach((t)=>{t.addEventListener("click",async()=>{await u(`/api/admin/users/${t.dataset.act}`,{method:"PATCH",body:{isActive:t.dataset.next==="1"}}),c("Status pengguna diperbarui.","success"),await C(e)})})}async function D(){if(L())try{let e=await u("/api/auth/me");if(e.user.role==="admin"){E=e.user,$();return}}catch{w(null)}U()}D();

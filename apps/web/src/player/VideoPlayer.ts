@@ -379,15 +379,11 @@ export class DongStreamPlayer {
         this.sources.find((s) => !this.failedSourceIds.has(s.id));
       if (fallback) {
         const resumeAt = this.video.currentTime || 0;
-        this.showNotice(
-          `Server bermasalah, beralih otomatis ke ${fallback.serverName} (${fallback.quality.toUpperCase()})...`
-        );
+        this.showNotice(`Beralih otomatis ke kualitas ${fallback.quality.toUpperCase()}...`);
         this.loadSource(fallback, resumeAt, true);
         return;
       }
-      this.showNotice(
-        'Format atau server ini gagal diputar di browser Anda. Silakan pilih Server ID-1 (MP4 HD).'
-      );
+      this.showNotice('Video gagal dimuat. Silakan pilih kualitas lain.');
     });
 
     this.shell.addEventListener('contextmenu', (e) => e.preventDefault());

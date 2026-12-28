@@ -712,6 +712,8 @@ async function renderEpisodesManager(view: HTMLElement): Promise<void> {
               <option value="480p">480p</option>
               <option value="720p" selected>720p HD</option>
               <option value="1080p">1080p Full HD</option>
+              <option value="1440p">1440p 2K</option>
+              <option value="4k">4K UHD</option>
               <option value="auto">Auto (HLS)</option>
             </select>
           </div>
