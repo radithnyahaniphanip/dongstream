@@ -1,0 +1,18 @@
+{
+  "name": "DongStream — Anime & Donghua Sub Indo",
+  "short_name": "DongStream",
+  "description": "Platform streaming anime dan donghua subtitle Indonesia HD dengan jadwal harian, bookmark, dan riwayat tontonan.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0D12",
+  "theme_color": "#E53935",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+:root {
+  color-scheme: dark;
+
+  /* Dark Cinema Palette */
+  --bg-root: #0b0d12;
+  --bg-surface: #12161f;
+  --bg-surface-2: #191f2c;
+  --bg-surface-3: #222a3a;
+  --bg-elevated: rgba(18, 22, 31, 0.88);
+  --bg-glass: rgba(11, 13, 18, 0.78);
+
+  /* Brand Accents — Imperial Crimson & Warm Gold */
+  --accent: #e53935;
+  --accent-hover: #f24844;
+  --accent-soft: rgba(229, 57, 53, 0.16);
+  --gold: #f5a623;
+  --gold-soft: rgba(245, 166, 35, 0.15);
+  --success: #2ea86f;
+  --success-soft: rgba(46, 168, 111, 0.16);
+  --danger: #ef5350;
+  --danger-soft: rgba(239, 83, 80, 0.16);
+  --info: #3fa2f7;
+
+  /* Typography */
+  --text-primary: #f4f6fa;
+  --text-secondary: #b4bccb;
+  --text-muted: #7d879b;
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Borders & Depth */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  /* Radii & Spacing */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --header-h: 64px;
+  --bottom-nav-h: 64px;
+  --container-max: 1320px;
+
+  /* Transitions */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 150ms var(--ease);
+  --t-med: 240ms var(--ease);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-root);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Custom thin dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-root);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--bg-surface-3);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #364156;
+}

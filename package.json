@@ -1,0 +1,20 @@
+{
+  "name": "dongstream",
+  "version": "1.0.0",
+  "description": "DongStream — Full-stack Anime & Donghua streaming ecosystem (Backend API, Web App/PWA, Admin CMS, Flutter Mobile)",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "gen:media": "python3 scripts/generate_demo_media.py",
+    "build:web": "bun build apps/web/src/app/main.ts --outdir apps/web/public/dist/app --target browser --minify && bun build apps/web/src/admin/main.ts --outdir apps/web/public/dist/admin --target browser --minify",
+    "db:seed": "node apps/server/src/db/seed.ts",
+    "db:seed:force": "node apps/server/src/db/seed.ts --force",
+    "start": "node apps/server/src/index.ts",
+    "dev": "node --watch apps/server/src/index.ts",
+    "test": "node --test apps/server/tests/api.test.ts",
+    "verify:mobile": "dart format --output=none --set-exit-if-changed apps/mobile/lib apps/mobile/test && dart run apps/mobile/test/pure_dart_verify.dart"
+  }
+}
