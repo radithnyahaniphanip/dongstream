@@ -19,8 +19,8 @@ class SeriesCard extends StatelessWidget {
     };
     final epLabel = series.latestEpisodeNumber != null
         ? (series.type == 'movie'
-              ? 'MOVIE'
-              : 'EP ${series.latestEpisodeNumber!.toInt()}')
+            ? 'MOVIE'
+            : 'EP ${series.latestEpisodeNumber!.toInt()}')
         : (series.status == 'completed' ? 'TAMAT' : 'BARU');
 
     return InkWell(

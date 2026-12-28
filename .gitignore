@@ -1,11 +1,10 @@
 node_modules/
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
 .env
 .env.local
-apps/web/public/dist/
 apps/mobile/.dart_tool/
 apps/mobile/build/
 apps/mobile/.flutter-plugins*

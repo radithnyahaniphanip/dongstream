@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dongstream",
+  "main": "apps/worker/src/index.ts",
+  "compatibility_date": "2026-12-28",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    "MEDIA_ORIGIN": "https://raw.githubusercontent.com/radithnyahaniphanip/dongstream/main/apps/web/public"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dongstream-db",
+      "database_id": "REPLACE_AFTER_D1_CREATE"
+    }
+  ]
+}

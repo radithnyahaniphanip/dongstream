@@ -101,8 +101,8 @@ class _PlayerViewState extends State<PlayerView> {
         }
       } else {
         bm = await widget.libraryRepository.isGuestBookmarked(ep.seriesId);
-        final guestProg = await widget.libraryRepository
-            .getGuestProgressForEpisode(ep.id);
+        final guestProg =
+            await widget.libraryRepository.getGuestProgressForEpisode(ep.id);
         if (guestProg != null && !guestProg.completed) {
           resumeSec = guestProg.positionSeconds;
         }
@@ -493,9 +493,8 @@ class _PlayerViewState extends State<PlayerView> {
             ListTile(
               leading: Icon(
                 _activeSub == null ? Icons.check_circle : Icons.subtitles_off,
-                color: _activeSub == null
-                    ? AppTheme.accent
-                    : AppTheme.textMuted,
+                color:
+                    _activeSub == null ? AppTheme.accent : AppTheme.textMuted,
               ),
               title: const Text('Matikan Subtitle'),
               onTap: () {
@@ -862,9 +861,8 @@ class _PlayerViewState extends State<PlayerView> {
                       label: Text('${_speed}x'),
                       onPressed: () {
                         const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
-                        final next =
-                            speeds[(speeds.indexOf(_speed) + 1) %
-                                speeds.length];
+                        final next = speeds[
+                            (speeds.indexOf(_speed) + 1) % speeds.length];
                         _speed = next;
                         _controller?.setPlaybackSpeed(next);
                         setState(() {});
@@ -891,8 +889,8 @@ class _PlayerViewState extends State<PlayerView> {
                         onPressed: ep.prevEpisode == null
                             ? null
                             : () => context.pushReplacement(
-                                '/watch/${ep.prevEpisode!.id}',
-                              ),
+                                  '/watch/${ep.prevEpisode!.id}',
+                                ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -907,8 +905,8 @@ class _PlayerViewState extends State<PlayerView> {
                         onPressed: ep.nextEpisode == null
                             ? null
                             : () => context.pushReplacement(
-                                '/watch/${ep.nextEpisode!.id}',
-                              ),
+                                  '/watch/${ep.nextEpisode!.id}',
+                                ),
                       ),
                     ),
                     const SizedBox(width: 8),

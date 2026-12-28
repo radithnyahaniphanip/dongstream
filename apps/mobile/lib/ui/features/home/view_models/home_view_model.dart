@@ -4,7 +4,7 @@ import '../../../../data/repositories/catalog_repository.dart';
 
 class HomeViewModel extends ChangeNotifier {
   HomeViewModel({required CatalogRepository catalogRepository})
-    : _catalog = catalogRepository;
+      : _catalog = catalogRepository;
 
   final CatalogRepository _catalog;
 

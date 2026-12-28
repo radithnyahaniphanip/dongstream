@@ -63,8 +63,8 @@ class _DetailViewState extends State<DetailView> {
       WatchHistoryItem? guestHist;
       if (!isLoggedIn) {
         bm = await widget.libraryRepository.isGuestBookmarked(d.series.id);
-        final allGuestHist = await widget.libraryRepository.localStorage
-            .readHistory();
+        final allGuestHist =
+            await widget.libraryRepository.localStorage.readHistory();
         for (final h in allGuestHist) {
           if (h.seriesId == d.series.id) {
             guestHist = h;
@@ -104,8 +104,8 @@ class _DetailViewState extends State<DetailView> {
             content: Text(
               state
                   ? isLoggedIn
-                        ? 'Tersimpan di Bookmark akun.'
-                        : 'Tersimpan di Bookmark lokal.'
+                      ? 'Tersimpan di Bookmark akun.'
+                      : 'Tersimpan di Bookmark lokal.'
                   : 'Dihapus dari Bookmark.',
             ),
           ),

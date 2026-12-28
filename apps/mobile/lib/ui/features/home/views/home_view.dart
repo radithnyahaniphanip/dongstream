@@ -120,9 +120,8 @@ class _HomeViewState extends State<HomeView> {
           final feed = vm.feed;
           if (feed == null) return const SizedBox.shrink();
 
-          final continueList = isLoggedIn
-              ? feed.continueWatching
-              : _guestHistory;
+          final continueList =
+              isLoggedIn ? feed.continueWatching : _guestHistory;
 
           return RefreshIndicator(
             onRefresh: _refreshAll,

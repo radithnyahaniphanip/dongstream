@@ -180,131 +180,137 @@ class _LibraryViewState extends State<LibraryView> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                  ? AsyncErrorView(message: _error!, onRetry: _load)
-                  : TabBarView(
-                      children: [
-                        _bookmarks.isEmpty
-                            ? const Center(
-                                child: Text(
-                                  'Belum ada bookmark tersimpan.',
-                                  style: TextStyle(color: AppTheme.textMuted),
-                                ),
-                              )
-                            : RefreshIndicator(
-                                onRefresh: _load,
-                                child: GridView.builder(
-                                  padding: const EdgeInsets.all(16),
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                      ? AsyncErrorView(message: _error!, onRetry: _load)
+                      : TabBarView(
+                          children: [
+                            _bookmarks.isEmpty
+                                ? const Center(
+                                    child: Text(
+                                      'Belum ada bookmark tersimpan.',
+                                      style:
+                                          TextStyle(color: AppTheme.textMuted),
+                                    ),
+                                  )
+                                : RefreshIndicator(
+                                    onRefresh: _load,
+                                    child: GridView.builder(
+                                      padding: const EdgeInsets.all(16),
+                                      gridDelegate:
+                                          const SliverGridDelegateWithFixedCrossAxisCount(
                                         crossAxisCount: 2,
                                         crossAxisSpacing: 14,
                                         mainAxisSpacing: 18,
                                         childAspectRatio: 0.57,
                                       ),
-                                  itemCount: _bookmarks.length,
-                                  itemBuilder: (context, idx) {
-                                    final s = _bookmarks[idx];
-                                    return SeriesCard(
-                                      series: s,
-                                      onTap: () async {
-                                        await context.push('/series/${s.slug}');
-                                        await _load();
+                                      itemCount: _bookmarks.length,
+                                      itemBuilder: (context, idx) {
+                                        final s = _bookmarks[idx];
+                                        return SeriesCard(
+                                          series: s,
+                                          onTap: () async {
+                                            await context
+                                                .push('/series/${s.slug}');
+                                            await _load();
+                                          },
+                                        );
                                       },
-                                    );
-                                  },
-                                ),
-                              ),
-                        _history.isEmpty
-                            ? const Center(
-                                child: Text(
-                                  'Riwayat tontonan masih kosong.',
-                                  style: TextStyle(color: AppTheme.textMuted),
-                                ),
-                              )
-                            : RefreshIndicator(
-                                onRefresh: _load,
-                                child: ListView.separated(
-                                  padding: const EdgeInsets.all(16),
-                                  itemCount: _history.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 10),
-                                  itemBuilder: (context, idx) {
-                                    final h = _history[idx];
-                                    final pos = VttParser.formatDuration(
-                                      Duration(
-                                        seconds: h.positionSeconds.toInt(),
-                                      ),
-                                    );
-                                    return Card(
-                                      child: ListTile(
-                                        leading: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
+                                    ),
+                                  ),
+                            _history.isEmpty
+                                ? const Center(
+                                    child: Text(
+                                      'Riwayat tontonan masih kosong.',
+                                      style:
+                                          TextStyle(color: AppTheme.textMuted),
+                                    ),
+                                  )
+                                : RefreshIndicator(
+                                    onRefresh: _load,
+                                    child: ListView.separated(
+                                      padding: const EdgeInsets.all(16),
+                                      itemCount: _history.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(height: 10),
+                                      itemBuilder: (context, idx) {
+                                        final h = _history[idx];
+                                        final pos = VttParser.formatDuration(
+                                          Duration(
+                                            seconds: h.positionSeconds.toInt(),
                                           ),
-                                          child: Image.network(
-                                            AppConfig.resolveUrl(h.posterUrl),
-                                            width: 48,
-                                            height: 72,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                Container(
+                                        );
+                                        return Card(
+                                          child: ListTile(
+                                            leading: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                8,
+                                              ),
+                                              child: Image.network(
+                                                AppConfig.resolveUrl(
+                                                    h.posterUrl),
+                                                width: 48,
+                                                height: 72,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) =>
+                                                    Container(
                                                   color: AppTheme.bgSurface2,
                                                 ),
-                                          ),
-                                        ),
-                                        title: Text(
-                                          h.seriesTitle,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        subtitle: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Ep ${h.episodeNumber.toInt()} • $pos (${h.progressPercent}%)',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppTheme.textMuted,
                                               ),
                                             ),
-                                            const SizedBox(height: 6),
-                                            LinearProgressIndicator(
-                                              value: (h.progressPercent / 100)
-                                                  .clamp(0.0, 1.0),
-                                              color: AppTheme.accent,
-                                              backgroundColor:
-                                                  AppTheme.bgSurface3,
+                                            title: Text(
+                                              h.seriesTitle,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
-                                          ],
-                                        ),
-                                        trailing: IconButton(
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                          ),
-                                          onPressed: () async {
-                                            await widget.libraryRepository
-                                                .deleteHistoryUnified(
+                                            subtitle: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Ep ${h.episodeNumber.toInt()} • $pos (${h.progressPercent}%)',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppTheme.textMuted,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                LinearProgressIndicator(
+                                                  value:
+                                                      (h.progressPercent / 100)
+                                                          .clamp(0.0, 1.0),
+                                                  color: AppTheme.accent,
+                                                  backgroundColor:
+                                                      AppTheme.bgSurface3,
+                                                ),
+                                              ],
+                                            ),
+                                            trailing: IconButton(
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                              ),
+                                              onPressed: () async {
+                                                await widget.libraryRepository
+                                                    .deleteHistoryUnified(
                                                   isLoggedIn: isLoggedIn,
                                                   episodeId: h.episodeId,
                                                 );
-                                            await _load();
-                                          },
-                                        ),
-                                        onTap: () async {
-                                          await context.push(
-                                            '/watch/${h.episodeId}',
-                                          );
-                                          await _load();
-                                        },
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                      ],
-                    ),
+                                                await _load();
+                                              },
+                                            ),
+                                            onTap: () async {
+                                              await context.push(
+                                                '/watch/${h.episodeId}',
+                                              );
+                                              await _load();
+                                            },
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                          ],
+                        ),
             ),
           ],
         ),

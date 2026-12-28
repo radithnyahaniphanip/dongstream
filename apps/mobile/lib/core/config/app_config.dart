@@ -6,7 +6,7 @@ class AppConfig {
   /// - Override saat build: --dart-define=API_BASE_URL=https://api.dongstream.id
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:3000',
+    defaultValue: 'https://dongstream.aryanz.workers.dev',
   );
 
   static const String appName = 'DongStream';

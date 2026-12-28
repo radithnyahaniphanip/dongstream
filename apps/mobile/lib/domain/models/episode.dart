@@ -24,12 +24,12 @@ class WatchProgress {
   }
 
   Map<String, dynamic> toJson() => {
-    'positionSeconds': positionSeconds,
-    'durationSeconds': durationSeconds,
-    'progressPercent': progressPercent,
-    'completed': completed,
-    'watchedAt': watchedAt,
-  };
+        'positionSeconds': positionSeconds,
+        'durationSeconds': durationSeconds,
+        'progressPercent': progressPercent,
+        'completed': completed,
+        'watchedAt': watchedAt,
+      };
 }
 
 class VideoSource {
@@ -64,14 +64,14 @@ class VideoSource {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'episodeId': episodeId,
-    'serverName': serverName,
-    'quality': quality,
-    'format': format,
-    'url': url,
-    'isDefault': isDefault,
-  };
+        'id': id,
+        'episodeId': episodeId,
+        'serverName': serverName,
+        'quality': quality,
+        'format': format,
+        'url': url,
+        'isDefault': isDefault,
+      };
 }
 
 class SubtitleTrack {
@@ -103,13 +103,13 @@ class SubtitleTrack {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'episodeId': episodeId,
-    'language': language,
-    'label': label,
-    'url': url,
-    'isDefault': isDefault,
-  };
+        'id': id,
+        'episodeId': episodeId,
+        'language': language,
+        'label': label,
+        'url': url,
+        'isDefault': isDefault,
+      };
 }
 
 class EpisodeSummary {
@@ -378,18 +378,18 @@ class WatchHistoryItem {
   }
 
   Map<String, dynamic> toJson() => {
-    'episodeId': episodeId,
-    'seriesId': seriesId,
-    'seriesSlug': seriesSlug,
-    'seriesTitle': seriesTitle,
-    'seriesType': seriesType,
-    'posterUrl': posterUrl,
-    'episodeNumber': episodeNumber,
-    'episodeTitle': episodeTitle,
-    'positionSeconds': positionSeconds,
-    'durationSeconds': durationSeconds,
-    'progressPercent': progressPercent,
-    'completed': completed,
-    'watchedAt': watchedAt,
-  };
+        'episodeId': episodeId,
+        'seriesId': seriesId,
+        'seriesSlug': seriesSlug,
+        'seriesTitle': seriesTitle,
+        'seriesType': seriesType,
+        'posterUrl': posterUrl,
+        'episodeNumber': episodeNumber,
+        'episodeTitle': episodeTitle,
+        'positionSeconds': positionSeconds,
+        'durationSeconds': durationSeconds,
+        'progressPercent': progressPercent,
+        'completed': completed,
+        'watchedAt': watchedAt,
+      };
 }

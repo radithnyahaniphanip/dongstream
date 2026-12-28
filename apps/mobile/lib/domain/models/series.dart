@@ -48,11 +48,11 @@ class ResumeEpisodeInfo {
   }
 
   Map<String, dynamic> toJson() => {
-    'episodeId': episodeId,
-    'episodeNumber': episodeNumber,
-    'positionSeconds': positionSeconds,
-    'progressPercent': progressPercent,
-  };
+        'episodeId': episodeId,
+        'episodeNumber': episodeNumber,
+        'positionSeconds': positionSeconds,
+        'progressPercent': progressPercent,
+      };
 }
 
 class SeriesSummary {

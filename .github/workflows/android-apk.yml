@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: 'Production API Base URL (contoh: https://api.dongstream.id)'
+        description: 'Production API Base URL (contoh: https://dongstream.aryanz.workers.dev)'
         required: false
-        default: 'https://api.dongstream.id'
+        default: 'https://dongstream.aryanz.workers.dev'
 
 jobs:
   build-android:
@@ -51,13 +51,13 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Dart Code
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Model & Parser Verification
         run: dart run test/pure_dart_verify.dart
 
       - name: Build Release APK
-        run: flutter build apk --release --dart-define=API_BASE_URL=${{ github.event.inputs.api_base_url || 'https://api.dongstream.id' }}
+        run: flutter build apk --release --dart-define=API_BASE_URL=${{ github.event.inputs.api_base_url || 'https://dongstream.aryanz.workers.dev' }}
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4

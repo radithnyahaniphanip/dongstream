@@ -63,95 +63,97 @@ class _ScheduleViewState extends State<ScheduleView> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? AsyncErrorView(message: _error!, onRetry: _load)
-          : Column(
-              children: [
-                SizedBox(
-                  height: 52,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _days.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, idx) {
-                      final d = _days[idx];
-                      final active = d.dayNumber == _selectedDay;
-                      return ChoiceChip(
-                        label: Text(d.isToday ? '${d.dayName} •' : d.dayName),
-                        selected: active,
-                        selectedColor: AppTheme.accent,
-                        onSelected: (_) =>
-                            setState(() => _selectedDay = d.dayNumber),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: currentDay == null || currentDay.items.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Belum ada jadwal tayang di hari ini.',
-                            style: TextStyle(color: AppTheme.textMuted),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: currentDay.items.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, idx) {
-                            final s = currentDay.items[idx];
-                            return Card(
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.all(10),
-                                leading: ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    AppConfig.resolveUrl(s.posterUrl),
-                                    width: 52,
-                                    height: 76,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        Container(color: AppTheme.bgSurface2),
-                                  ),
-                                ),
-                                title: Text(
-                                  s.title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${s.scheduleTime ?? '19:00 WIB'} • ${s.studio}',
-                                  style: const TextStyle(
-                                    color: AppTheme.textMuted,
-                                  ),
-                                ),
-                                trailing: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppTheme.accent,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  onPressed: () {
-                                    if (s.latestEpisodeId != null) {
-                                      context.push(
-                                        '/watch/${s.latestEpisodeId}',
-                                      );
-                                    } else {
-                                      context.push('/series/${s.slug}');
-                                    }
-                                  },
-                                  child: const Text('Tonton'),
-                                ),
-                                onTap: () => context.push('/series/${s.slug}'),
+              ? AsyncErrorView(message: _error!, onRetry: _load)
+              : Column(
+                  children: [
+                    SizedBox(
+                      height: 52,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _days.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, idx) {
+                          final d = _days[idx];
+                          final active = d.dayNumber == _selectedDay;
+                          return ChoiceChip(
+                            label:
+                                Text(d.isToday ? '${d.dayName} •' : d.dayName),
+                            selected: active,
+                            selectedColor: AppTheme.accent,
+                            onSelected: (_) =>
+                                setState(() => _selectedDay = d.dayNumber),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: currentDay == null || currentDay.items.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Belum ada jadwal tayang di hari ini.',
+                                style: TextStyle(color: AppTheme.textMuted),
                               ),
-                            );
-                          },
-                        ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: currentDay.items.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, idx) {
+                                final s = currentDay.items[idx];
+                                return Card(
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.all(10),
+                                    leading: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        AppConfig.resolveUrl(s.posterUrl),
+                                        width: 52,
+                                        height: 76,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => Container(
+                                            color: AppTheme.bgSurface2),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      s.title,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${s.scheduleTime ?? '19:00 WIB'} • ${s.studio}',
+                                      style: const TextStyle(
+                                        color: AppTheme.textMuted,
+                                      ),
+                                    ),
+                                    trailing: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppTheme.accent,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      onPressed: () {
+                                        if (s.latestEpisodeId != null) {
+                                          context.push(
+                                            '/watch/${s.latestEpisodeId}',
+                                          );
+                                        } else {
+                                          context.push('/series/${s.slug}');
+                                        }
+                                      },
+                                      child: const Text('Tonton'),
+                                    ),
+                                    onTap: () =>
+                                        context.push('/series/${s.slug}'),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
     );
   }
 }

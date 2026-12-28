@@ -197,32 +197,32 @@ class _CatalogViewState extends State<CatalogView> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                ? AsyncErrorView(message: _error!, onRetry: _loadSeries)
-                : _items.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Tidak ada judul yang cocok dengan filter.',
-                      style: TextStyle(color: AppTheme.textMuted),
-                    ),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 14,
-                          mainAxisSpacing: 18,
-                          childAspectRatio: 0.57,
-                        ),
-                    itemCount: _items.length,
-                    itemBuilder: (context, idx) {
-                      final s = _items[idx];
-                      return SeriesCard(
-                        series: s,
-                        onTap: () => context.push('/series/${s.slug}'),
-                      );
-                    },
-                  ),
+                    ? AsyncErrorView(message: _error!, onRetry: _loadSeries)
+                    : _items.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Tidak ada judul yang cocok dengan filter.',
+                              style: TextStyle(color: AppTheme.textMuted),
+                            ),
+                          )
+                        : GridView.builder(
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 14,
+                              mainAxisSpacing: 18,
+                              childAspectRatio: 0.57,
+                            ),
+                            itemCount: _items.length,
+                            itemBuilder: (context, idx) {
+                              final s = _items[idx];
+                              return SeriesCard(
+                                series: s,
+                                onTap: () => context.push('/series/${s.slug}'),
+                              );
+                            },
+                          ),
           ),
         ],
       ),
